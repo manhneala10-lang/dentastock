@@ -1,0 +1,493 @@
+// Website Nha khoa Đức Hậu — CMS + CRM + SEO feedback loop
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+}
+
+// ───────────── Người dùng & phân quyền ─────────────
+enum Role {
+  ADMIN // Quản trị
+  EDITOR // Biên tập
+  SEO // Nhân viên SEO
+  RECEPTION // Lễ tân
+  DOCTOR // Bác sĩ duyệt chuyên môn
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  fullName     String
+  passwordHash String
+  role         Role
+  isActive     Boolean   @default(true)
+  failedLogins Int       @default(0)
+  lockedUntil  DateTime?
+  createdAt    DateTime  @default(now())
+
+  assignedLeads Lead[]       @relation("LeadAssignee")
+  auditLogs     AuditLog[]
+  revisions     ContentRevision[]
+  tasks         SeoTask[]    @relation("TaskAssignee")
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id])
+  action     String
+  entityType String
+  entityId   String?
+  detail     Json?
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+// ───────────── Nội dung ─────────────
+enum ContentType {
+  PAGE
+  POST
+  SERVICE
+  DOCTOR
+  CASE
+  FAQ
+}
+
+enum ContentStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  SCHEDULED
+  PUBLISHED
+  ARCHIVED
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  name        String
+  description String?
+  parentId    String?
+  sortOrder   Int       @default(0)
+  contents    Content[]
+}
+
+model Author {
+  id        String    @id @default(cuid())
+  name      String
+  title     String?
+  bio       String?
+  avatarUrl String?
+  doctorId  String?   @unique // liên kết hồ sơ bác sĩ (Content DOCTOR)
+  written   Content[] @relation("ContentAuthor")
+  reviewed  Content[] @relation("ContentReviewer")
+}
+
+model Content {
+  id               String        @id @default(cuid())
+  type             ContentType
+  /// Đường dẫn công khai đầy đủ, có "/" ở cuối (vd: /dich-vu/chinh-nha/). Duy nhất toàn site.
+  path             String        @unique
+  slug             String
+  title            String
+  excerpt          String?
+  body             String        @default("") // HTML đã làm sạch
+  data             Json          @default("{}") // trường riêng theo loại (giá, ảnh trước/sau, câu hỏi FAQ…)
+  status           ContentStatus @default(DRAFT) // trạng thái của BẢN LÀM VIỆC
+  /// Bản đang công khai (ảnh chụp các trường lúc xuất bản). null = chưa/không còn công khai.
+  live             Json?
+  livePath         String?       @unique
+  liveAt           DateTime?
+  publishAt        DateTime?
+  publishedAt      DateTime?
+  featuredImage    String?
+  featuredAlt      String?
+  categoryId       String?
+  category         Category?     @relation(fields: [categoryId], references: [id])
+  authorId         String?
+  author           Author?       @relation("ContentAuthor", fields: [authorId], references: [id])
+  // Kiểm duyệt chuyên môn y khoa
+  requiresMedicalReview Boolean  @default(true)
+  medicalReviewerId     String?
+  medicalReviewer       Author?  @relation("ContentReviewer", fields: [medicalReviewerId], references: [id])
+  medicalReviewedAt     DateTime?
+  medicalReviewedByUserId String?
+  references       Json          @default("[]") // [{title,url}]
+  // SEO
+  seoTitle         String?
+  metaDescription  String?
+  canonical        String?
+  ogImage          String?
+  noindex          Boolean       @default(false)
+  focusKeyword     String?
+  relatedIds       String[]      @default([])
+  sortOrder        Int           @default(0)
+  menuPriority     Int?          // ưu tiên hiển thị trên menu (dịch vụ)
+  source           String?       // "wordpress:123", "seo-ai-draft", …
+  aiGenerated      Boolean       @default(false)
+  createdById      String?
+  updatedById      String?
+  submittedById    String?
+  approvedById     String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  revisions        ContentRevision[]
+  keywords         Keyword[]
+  changes          SeoChange[]
+
+  @@index([type, status])
+  @@index([status, publishAt])
+}
+
+model ContentRevision {
+  id        String   @id @default(cuid())
+  contentId String
+  content   Content  @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  version   Int
+  snapshot  Json
+  note      String?
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@unique([contentId, version])
+}
+
+model Media {
+  id        String   @id @default(cuid())
+  url       String
+  filename  String
+  mimeType  String
+  width     Int?
+  height    Int?
+  sizeBytes Int?
+  alt       String   @default("")
+  caption   String?
+  /// Ảnh gốc khi đây là bản cắt theo tỷ lệ
+  parentId  String?
+  ratio     String?
+  /// Ghi nhận quyền sử dụng (ảnh khách hàng cần đồng ý bằng văn bản)
+  usageRights String?
+  createdById String?
+  createdAt DateTime @default(now())
+}
+
+/// Cấu hình dạng khóa–giá trị có bản nháp/bản xuất bản: "site", "homepage", "seo-schedule"…
+model Setting {
+  key       String   @id
+  draft     Json
+  published Json
+  updatedAt DateTime @updatedAt
+  publishedAt DateTime?
+  revisions SettingRevision[]
+}
+
+model SettingRevision {
+  id        String   @id @default(cuid())
+  key       String
+  setting   Setting  @relation(fields: [key], references: [key], onDelete: Cascade)
+  version   Int
+  value     Json
+  note      String?
+  userId    String?
+  createdAt DateTime @default(now())
+
+  @@unique([key, version])
+}
+
+model PriceItem {
+  id        String  @id @default(cuid())
+  group     String
+  name      String
+  unit      String  @default("")
+  priceFrom Int?
+  priceTo   Int?
+  note      String?
+  sortOrder Int     @default(0)
+  visible   Boolean @default(true)
+  verified  Boolean @default(false) // chủ phòng khám đã xác nhận
+}
+
+enum RedirectMatch {
+  EXACT
+  PREFIX
+}
+
+model Redirect {
+  id         String        @id @default(cuid())
+  fromPath   String        @unique
+  toPath     String?       // null + statusCode 410 = đã gỡ bỏ
+  statusCode Int           @default(301)
+  match      RedirectMatch @default(EXACT)
+  note       String?
+  hits       Int           @default(0)
+  createdAt  DateTime      @default(now())
+}
+
+// ───────────── CRM ─────────────
+enum LeadStatus {
+  NEW
+  CONTACTED
+  BOOKED
+  ARRIVED
+  COMPLETED
+  CANCELLED
+}
+
+model Lead {
+  id              String     @id @default(cuid())
+  code            String     @unique // mã tiếp nhận hiển thị cho khách, vd DH-2611-4821
+  fullName        String
+  phone           String     // chuẩn hóa 0xxxxxxxxx
+  serviceInterest String?
+  preferredDate   DateTime?  @db.Date
+  message         String?
+  status          LeadStatus @default(NEW)
+  appointmentAt   DateTime?  // lịch đã xác nhận bởi nhân viên
+  confirmedAt     DateTime?
+  confirmedById   String?
+  assignedToId    String?
+  assignedTo      User?      @relation("LeadAssignee", fields: [assignedToId], references: [id])
+  followUpAt      DateTime?
+  source          String     @default("website") // website, phone, zalo, facebook, walk-in…
+  utmSource       String?
+  utmMedium       String?
+  utmCampaign     String?
+  utmTerm         String?
+  utmContent      String?
+  referrer        String?
+  landingPage     String?
+  idempotencyKey  String?    @unique
+  ipHash          String?
+  consent         Boolean    @default(false)
+  isTest          Boolean    @default(false)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  events          LeadEvent[]
+
+  @@index([status])
+  @@index([phone])
+  @@index([createdAt])
+}
+
+model LeadEvent {
+  id        String   @id @default(cuid())
+  leadId    String
+  lead      Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  type      String   // CREATED, STATUS, NOTE, ASSIGN, CALL, FOLLOW_UP, DUPLICATE_SUBMIT
+  fromStatus LeadStatus?
+  toStatus   LeadStatus?
+  note      String?
+  userId    String?
+  createdAt DateTime @default(now())
+
+  @@index([leadId, createdAt])
+}
+
+model RateLimit {
+  key       String   @id
+  count     Int
+  windowEnd DateTime
+}
+
+// ───────────── SEO ─────────────
+enum SearchIntent {
+  INFORMATIONAL
+  COMMERCIAL
+  TRANSACTIONAL
+  NAVIGATIONAL
+  LOCAL
+}
+
+model Keyword {
+  id         String       @id @default(cuid())
+  term       String       @unique
+  cluster    String       // cụm dịch vụ: chinh-nha, implant, rang-su…
+  intent     SearchIntent
+  location   String?      // Thái Bình, Hưng Yên…
+  targetPath String?
+  contentId  String?
+  content    Content?     @relation(fields: [contentId], references: [id], onDelete: SetNull)
+  priority   Int          @default(2) // 1 cao – 3 thấp
+  note       String?
+  createdAt  DateTime     @default(now())
+}
+
+/// Số liệu Search Console. Hàng theo ngày (periodStart = periodEnd) hoặc tổng hợp kỳ khi nhập CSV.
+model SearchMetric {
+  id          String   @id @default(cuid())
+  periodStart DateTime @db.Date
+  periodEnd   DateTime @db.Date
+  query       String   @default("")
+  page        String   @default("")
+  clicks      Int
+  impressions Int
+  /// "Vị trí trung bình" (average position) theo định nghĩa của Search Console
+  avgPosition Float
+  dataset     String   // gsc-api | gsc-csv:<importId> | demo
+  isDemo      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@unique([dataset, periodStart, periodEnd, query, page])
+  @@index([periodStart, periodEnd])
+}
+
+/// Số liệu GA4 tổng hợp theo trang (không có dữ liệu cá nhân)
+model AnalyticsMetric {
+  id          String   @id @default(cuid())
+  date        DateTime @db.Date
+  pagePath    String
+  sessions    Int
+  conversions Int      // sự kiện generate_lead / đặt lịch
+  organicSessions Int  @default(0)
+  dataset     String
+  isDemo      Boolean  @default(false)
+
+  @@unique([dataset, date, pagePath])
+}
+
+model DataImport {
+  id         String   @id @default(cuid())
+  source     String   // gsc-csv
+  filename   String
+  periodStart DateTime @db.Date
+  periodEnd  DateTime @db.Date
+  rows       Int
+  userId     String?
+  createdAt  DateTime @default(now())
+}
+
+enum JobStatus {
+  RUNNING
+  SUCCESS
+  PARTIAL
+  FAILED
+}
+
+model JobRun {
+  id         String    @id @default(cuid())
+  job        String    // seo-daily
+  runKey     String    // seo-daily:2026-11-27 — chống chạy trùng
+  trigger    String    // cron | manual | retry
+  status     JobStatus
+  attempt    Int       @default(1)
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  stats      Json      @default("{}")
+  errors     Json      @default("[]")
+  log        Json      @default("[]")
+  lockedUntil DateTime?
+
+  @@unique([runKey, attempt])
+  @@index([job, startedAt])
+}
+
+enum OpportunityType {
+  LOW_CTR
+  CONTENT_GAP
+  DECLINING
+  STALE_CONTENT
+  CANNIBALIZATION
+}
+
+enum OpportunityStatus {
+  OPEN
+  QUEUED
+  DISMISSED
+  DONE
+}
+
+model Opportunity {
+  id          String            @id @default(cuid())
+  fingerprint String            @unique // loại + truy vấn + URL — chống trùng khi chạy lại
+  type        OpportunityType
+  query       String?
+  page        String?
+  windowStart DateTime          @db.Date
+  windowEnd   DateTime          @db.Date
+  metrics     Json
+  reason      String
+  action      String
+  score       Float
+  status      OpportunityStatus @default(OPEN)
+  isDemo      Boolean           @default(false)
+  firstSeenRunId String?
+  lastSeenRunId  String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  tasks       SeoTask[]
+}
+
+enum SeoTaskType {
+  UPDATE_POST
+  IMPROVE_META
+  ADD_FAQ
+  ADD_INTERNAL_LINKS
+  NEW_ARTICLE
+  MERGE_CONTENT
+}
+
+enum SeoTaskStatus {
+  TODO
+  IN_PROGRESS
+  WAITING_REVIEW
+  DONE
+  CANCELLED
+}
+
+model SeoTask {
+  id            String        @id @default(cuid())
+  type          SeoTaskType
+  title         String
+  opportunityId String?
+  opportunity   Opportunity?  @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  contentId     String?
+  targetPath    String?
+  brief         Json?
+  dueDate       DateTime      @db.Date
+  status        SeoTaskStatus @default(TODO)
+  assigneeId    String?
+  assignee      User?         @relation("TaskAssignee", fields: [assigneeId], references: [id])
+  draftContentId String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@unique([opportunityId, type])
+}
+
+/// Nhật ký thay đổi nội dung để đo trước/sau
+model SeoChange {
+  id         String   @id @default(cuid())
+  contentId  String?
+  content    Content? @relation(fields: [contentId], references: [id], onDelete: SetNull)
+  path       String
+  changeType String   // TITLE_META, BODY_UPDATE, FAQ, INTERNAL_LINKS, NEW_PUBLISH, REVERT
+  summary    String
+  appliedAt  DateTime
+  baseline   Json     // chỉ số 28 ngày trước thay đổi
+  taskId     String?
+  userId     String?
+  decision   String?  // KEEP | REVISE | REVERT
+  decisionNote String?
+  createdAt  DateTime @default(now())
+  checkpoints SeoCheckpoint[]
+}
+
+model SeoCheckpoint {
+  id         String    @id @default(cuid())
+  changeId   String
+  change     SeoChange @relation(fields: [changeId], references: [id], onDelete: Cascade)
+  dayOffset  Int       // 7, 14, 28
+  dueDate    DateTime  @db.Date
+  metrics    Json?
+  evaluatedAt DateTime?
+
+  @@unique([changeId, dayOffset])
+}

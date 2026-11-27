@@ -1,0 +1,11 @@
+node_modules
+.next
+.env
+.env.local
+public/uploads/*
+!public/uploads/.gitkeep
+backups/
+e2e/output/
+next-env.d.ts
+tsconfig.tsbuildinfo
+.cache/
