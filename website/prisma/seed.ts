@@ -83,6 +83,17 @@ async function main() {
     });
   }
 
+  // Đăng ký ảnh gốc của trang chủ vào thư viện media
+  const fs = await import('fs');
+  const dir = 'public/images/home';
+  if (fs.existsSync(dir)) {
+    for (const f of fs.readdirSync(dir)) {
+      const url = `/images/home/${f}`;
+      if (await prisma.media.findFirst({ where: { url } })) continue;
+      await prisma.media.create({ data: { url, filename: f, mimeType: 'image/jpeg', alt: f.replace(/\.\w+$/, '').replace(/-/g, ' '), usageRights: 'Ảnh từ website nhakhoaduchau.vn – XÁC NHẬN quyền sử dụng/đồng ý của khách hàng' } });
+    }
+  }
+
   // 5) Bảng giá (chưa có giá – chờ xác nhận)
   if ((await prisma.priceItem.count()) === 0) {
     await prisma.priceItem.createMany({ data: PRICE_ITEMS.map((p, i) => ({ ...p, sortOrder: i, verified: false })) });

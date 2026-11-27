@@ -108,7 +108,10 @@ export function assertCan(u: SessionUser | null, p: Permission): asserts u is Se
 /** Dùng trong server action / page: yêu cầu đăng nhập + quyền, ném lỗi 403 nếu thiếu. */
 export async function requirePermission(p: Permission): Promise<SessionUser> {
   const u = await requireUser();
-  assertCan(u, p);
+  if (!u.permissions.has(p)) {
+    await prisma.auditLog.create({ data: { userId: u.id, action: 'ACCESS_DENIED', entityType: 'Permission', entityId: p } });
+    redirect(`/admin/khong-co-quyen/?q=${encodeURIComponent(p)}`);
+  }
   return u;
 }
 

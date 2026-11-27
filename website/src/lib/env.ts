@@ -13,7 +13,7 @@ export const env = {
   ga4PropertyId: process.env.GA4_PROPERTY_ID ?? '',
   ga4MeasurementId: process.env.GA4_MEASUREMENT_ID ?? '',
   anthropicKey: process.env.ANTHROPIC_API_KEY ?? '',
-  aiModel: process.env.AI_MODEL || 'claude-sonnet-5-5',
+  aiModel: process.env.AI_MODEL || 'claude-opus-5-5',
   warrantyApiUrl: process.env.WARRANTY_API_URL ?? '',
   warrantyApiToken: process.env.WARRANTY_API_TOKEN ?? '',
   warrantyFallbackUrl: process.env.WARRANTY_FALLBACK_URL ?? '',

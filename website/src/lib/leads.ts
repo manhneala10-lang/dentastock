@@ -64,7 +64,7 @@ export const publicLeadSchema = z.object({
     .min(2, 'Vui lòng nhập họ và tên')
     .max(80, 'Họ tên quá dài')
     .regex(/^[\p{L}\s.'-]+$/u, 'Họ tên chỉ gồm chữ cái'),
-  phone: z.string().trim().min(9, 'Vui lòng nhập số điện thoại').max(16),
+  phone: z.string().trim().min(1, 'Vui lòng nhập số điện thoại').max(20, 'Số điện thoại Việt Nam gồm 10 số, ví dụ 0989 578 325'),
   serviceInterest: z.string().trim().max(80).optional().default(''),
   preferredDate: z.string().trim().optional().default(''),
   message: z.string().trim().max(500, 'Ghi chú tối đa 500 ký tự').optional().default(''),
@@ -129,6 +129,7 @@ export async function createLeadFromWebsite(raw: PublicLeadInput, meta: { ipHash
     orderBy: { createdAt: 'desc' },
   });
   if (open) {
+    if (input.idempotencyKey && open.idempotencyKey === input.idempotencyKey) return { code: open.code, duplicate: true, status: open.status };
     await prisma.leadEvent.create({
       data: { leadId: open.id, type: 'DUPLICATE_SUBMIT', note: [input.preferredDate && `Ngày mong muốn: ${input.preferredDate}`, input.message].filter(Boolean).join(' · ') || null },
     });
