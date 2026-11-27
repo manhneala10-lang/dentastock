@@ -218,6 +218,7 @@ async function main() {
     });
   });
 
+  await prisma.setting.upsert({ where: { key: 'seed_done' }, update: { value: true }, create: { key: 'seed_done', value: true } });
   console.log(`Seed xong: ${implantCase.caseNo} và các dữ liệu mẫu. Đăng nhập: thukho@dentastock.local / Demo@123`);
 }
 
