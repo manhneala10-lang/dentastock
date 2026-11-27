@@ -78,6 +78,10 @@ function tidyTitle(t: string) {
 const wpDate = (s: string) => new Date(`${s}+07:00`);
 
 async function main() {
+  if (process.argv.includes('--if-empty') && (await prisma.content.count({ where: { source: { startsWith: 'wordpress:' } } })) > 0) {
+    console.log('Đã có dữ liệu WordPress — bỏ qua nhập (chạy lại không cần --if-empty để cập nhật)');
+    return;
+  }
   console.log(`Nguồn: ${SOURCE}`);
   const [posts, pages, cats, tags] = await Promise.all([
     all<WpPost>('posts', 'id,date,modified,slug,link,title,excerpt,content,categories,tags,featured_media'),

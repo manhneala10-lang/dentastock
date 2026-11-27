@@ -18,7 +18,8 @@
     "restore": "tsx scripts/restore.ts",
     "test": "vitest run",
     "test:e2e": "node e2e/run.mjs",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "vercel-build": "sh scripts/vercel-build.sh"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
