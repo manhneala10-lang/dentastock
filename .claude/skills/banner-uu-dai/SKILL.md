@@ -1,9 +1,11 @@
 ---
 name: banner-uu-dai
-description: Thiết kế banner ưu đãi cho phòng khám nha khoa/thẩm mỹ theo công thức "1 ảnh lớn (bác sĩ) + cột 3 thẻ ưu đãi", tông navy và gold. Dùng khi người dùng cần làm banner khuyến mãi, poster ưu đãi hoặc ảnh quảng cáo Facebook cho dịch vụ nha khoa/thẩm mỹ, hoặc cần phân tích (decode) một banner mẫu.
+description: Thiết kế banner ưu đãi cho phòng khám nha khoa/thẩm mỹ theo công thức "1 ảnh lớn (bác sĩ) + cột 3 thẻ ưu đãi", mặc định nền vàng nhạt. Dùng khi người dùng cần làm banner khuyến mãi, poster ưu đãi hoặc ảnh quảng cáo Facebook cho dịch vụ nha khoa/thẩm mỹ, hoặc cần phân tích (decode) một banner mẫu.
 ---
 
-# Banner ưu đãi: navy, gold, bác sĩ và 3 thẻ ưu đãi
+# Banner ưu đãi: nền vàng nhạt, bác sĩ và 3 thẻ ưu đãi
+
+> **Sở thích của người dùng: luôn dùng NỀN VÀNG NHẠT** (`template.html`). Chỉ dùng tông navy (`template-navy.html`) khi người dùng yêu cầu rõ.
 
 Công thức rút ra khi phân tích banner thẩm mỹ "Ưu đãi ngập tràn". Đã áp dụng thành công cho Nha khoa Sơn Phương.
 
@@ -14,10 +16,13 @@ Công thức rút ra khi phân tích banner thẩm mỹ "Ưu đãi ngập tràn"
 - **Logo** ở góc trên bên trái.
 - Đường nhìn theo chữ Z: khuôn mặt → tiêu đề → các thẻ.
 
-## 2. Màu sắc
-- **Nền:** gradient tỏa tròn màu navy (#2a63d8 → #0b2468 → #06143e), thêm tia sáng mờ và quầng sáng vàng sau nhân vật.
-- **Gold ánh kim:** gradient #fff3c4 → #f5cf6b → #c8902e.
-- **Đỏ #d4141c:** CHỈ dùng cho con số ưu đãi. Nguyên tắc là nền lạnh, điểm nhấn nóng.
+## 2. Màu sắc (mặc định: nền vàng nhạt)
+- **Nền:** gradient tỏa tròn màu kem / vàng nhạt (#fffdf6 → #fdf4dc → #f6e3b4 → #efd59a), tia sáng trắng và quầng sáng trắng sau nhân vật.
+- **Header thẻ và khung câu phụ:** gold đậm (#d9a23e → #9a6614), chữ trắng.
+- **Tiêu đề 3D:** gradient gold đậm (#f9dc8a → #e6ac3c → #b5761a → #8a5410) để đủ tương phản trên nền sáng. Viền sáng 2px, bóng nâu 4px.
+- **Đỏ #d4141c:** CHỈ dùng cho con số ưu đãi. Khung "CHI PHÍ ..." dùng màu đỏ đậm (#b5121a → #7a0a10).
+- **Chữ phụ và dòng miễn trừ:** màu nâu (#7a5a24, #8a5a14). Không dùng chữ trắng trên nền sáng.
+- **Biến thể navy** (`template-navy.html`): nền navy (#2a63d8 → #0b2468 → #06143e), gold ánh kim và đỏ, theo nguyên tắc nền lạnh, điểm nhấn nóng.
 
 ## 3. Nhân vật
 - Bác sĩ mặc blouse trắng, khoanh tay, cười, nhìn thẳng vào người xem. Đây là yếu tố tạo uy tín.
